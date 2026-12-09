@@ -1,0 +1,41 @@
+name: Compiler l'APK H9 Diagnostic
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'h9-diagnostic-android/**'
+      - '.github/workflows/build-h9-diag.yml'
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Installer la plateforme Android 34
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SM" ]; then SM="$(command -v sdkmanager)"; fi
+          yes | "$SM" --licenses > /dev/null || true
+          "$SM" "platforms;android-34" "build-tools;34.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Compiler l'APK de debug
+        working-directory: h9-diagnostic-android
+        run: gradle --no-daemon assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h9-diagnostic-apk
+          path: h9-diagnostic-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
